@@ -330,12 +330,12 @@
 	    (:condition
 	     (error-to-html x))
 	    (:notification
-	     (format out-stream "<p>~A</p>" (cdr (assoc :message x))))
+	     <p>(cdr (assoc :message x))</p>)
 	    (:message
-	     (format out-stream "<ul class=\"comment-thread\"><li class=\"comment-item depth-odd\">")
-	     (unwind-protect
-		  (conversation-message-to-html out-stream x)
-	       (format out-stream "</li></ul>")))
+	     <ul class="comment-thread"><li class="comment-item depth-odd">
+	       (log-and-ignore-errors
+		(conversation-message-to-html out-stream x))
+	     </li></ul>)
 	    (:conversation
 	     (conversation-index-to-html x))
 	    (:post
