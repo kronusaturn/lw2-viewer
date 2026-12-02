@@ -78,10 +78,10 @@
 (defun write-lock (rwlock &optional upgrade)
   (with-rwlock-accessors (rwlock)
     (let ((got-mutex (grab-mutex write-mutex :waitp (not upgrade))))
-      (when upgrade
-	(read-unlock rwlock))
       (unless got-mutex
-	(return-from write-lock nil)))
+	(return-from write-lock nil))
+      (when upgrade
+	(read-unlock rwlock)))
     (unwind-protect-case
      ()
      (with-mutex (write-waitqueue-mutex)
