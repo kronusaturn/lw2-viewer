@@ -705,8 +705,15 @@
                    (funcall pagination out-stream fn))
                  :title title :description description :social-description social-description :current-uri current-uri :content-class content-class :robots robots :extra-head extra-head))))
 
-(defun set-cookie (key value &key (max-age (- (expt 2 31) 1)) (path "/"))
-  (hunchentoot:set-cookie key :value value :path path :max-age max-age :secure (site-secure *current-site*)))
+(defun set-cookie (key value &key (max-age (- (expt 2 31) 1)) http-only)
+  (hunchentoot:set-cookie key :value value :path "/" :max-age max-age :secure (site-secure *current-site*)
+			  :same-site "Lax" :http-only http-only))
+
+(defun set-auth-token (value &key max-age)
+  (let ((name "lw2-auth-token"))
+    (if value
+	(set-cookie name value :max-age (or max-age (- (expt 2 31) 1)) :http-only t)
+	(set-cookie name "" :max-age 0 :http-only t))))
 
 (defun ensure-session-token ()
   (set-cookie "session-token"
@@ -754,7 +761,7 @@
 		     (not *read-only-mode*)
 		     (or (null expires)
 			 (and (integerp expires) (<= (get-unix-time) (- expires (* 60 60 24))))))
-	    (set-cookie "lw2-auth-token" auth-token)
+	    (set-auth-token auth-token)
 	    (ensure-session-token)
 	    (with-cache-readonly-transaction
 		(let* ((user-id (cache-get "auth-token-to-userid" auth-token))
@@ -1957,7 +1964,7 @@
 	 (finish-login (username user-id auth-token error-message &optional expires)
 	   (cond
 	     (auth-token
-	      (set-cookie "lw2-auth-token" auth-token :max-age (if expires (+ (- expires (get-unix-time)) (* 24 60 60)) (1- (expt 2 31))))
+	      (set-auth-token auth-token :max-age (if expires (+ (- expires (get-unix-time)) (* 24 60 60))))
 	      (if expires (set-cookie "lw2-status" (json:encode-json-to-string (alist :expires expires))))
 	      (cache-put "auth-token-to-userid" auth-token user-id)
 	      (cache-put "auth-token-to-username" auth-token username)
@@ -1992,7 +1999,7 @@
 (defmethod view-logout ((backend backend-password-login))
   (request-method
    (:post ()
-     (set-cookie "lw2-auth-token" "" :max-age 0)
+     (set-auth-token nil)
      (do-logout *current-auth-token*)
      (redirect "/"))))
 
@@ -2089,13 +2096,13 @@
 						      (graphql-query-string :current-user nil '(:--id :display-name))))
 				(cache-put "auth-token-to-userid" auth-token user-id)
 				(cache-put "auth-token-to-username" auth-token username))
-		    (set-cookie "lw2-auth-token" auth-token :max-age (1- (expt 2 31)))
+		    (set-auth-token auth-token)
 		    (redirect (if (and state (ppcre:scan "^/[^/]" state)) state "/")))))))
 
 (defmethod view-logout ((backend backend-oauth2.0-login))
   (request-method
    (:post ()
-	  (set-cookie "lw2-auth-token" "" :max-age 0)
+	  (set-auth-token nil)
 	  (redirect
 	   (oauth2.0-login-request-uri backend "v2/logout" (alist "client_id" (oauth2.0-client-id backend)))))))
 
